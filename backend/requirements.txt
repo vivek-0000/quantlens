@@ -1,7 +1,5 @@
 fastapi
-uvicorn[standard]
+uvicorn
 yfinance
 pandas
 numpy
-tensorflow>=2.15
-torch

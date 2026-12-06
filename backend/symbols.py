@@ -21,13 +21,18 @@ def load():
     global _rows, _by
     items = []
     try:
-        if not os.path.exists(FILE) or time.time() - os.path.getmtime(FILE) > 7 * 86400:
-            req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/csv,*/*"})
-            data = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", "ignore")
-            if len(data) > 10000:
-                os.makedirs(os.path.dirname(FILE), exist_ok=True)
-                open(FILE, "w", encoding="utf-8").write(data)
-        items = _parse(open(FILE, encoding="utf-8").read())
+        stale = os.path.exists(FILE) and time.time() - os.path.getmtime(FILE) > 7 * 86400 and not os.getenv("NO_REFRESH")
+        if not os.path.exists(FILE) or stale:
+            try:
+                req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/csv,*/*"})
+                data = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", "ignore")
+                if len(data) > 10000:
+                    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+                    open(FILE, "w", encoding="utf-8").write(data)
+            except Exception as e:
+                print("NSE download failed:", e)
+        if os.path.exists(FILE):
+            items = _parse(open(FILE, encoding="utf-8").read())
     except Exception as e:
         print("NSE list unavailable, using built-in list:", e)
     if len(items) < 100:
