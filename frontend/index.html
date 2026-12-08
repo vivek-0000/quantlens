@@ -2,4 +2,9 @@
 <title>QuantLens – NSE Forecasts</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet"></head>
-<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+<body><div id="root"><div id="boot" style="min-height:100vh;display:grid;place-items:center;color:#8791b3;font:15px system-ui,sans-serif;text-align:center;padding:24px">Loading QuantLens…<br><small>The free server can take up to a minute to wake up.</small></div></div>
+<script>
+function qlFail(m){var r=document.getElementById("root");if(r&&document.getElementById("boot")){r.innerHTML='<div style="min-height:100vh;display:grid;place-items:center;color:#e8ecf8;font:15px system-ui,sans-serif;text-align:center;padding:24px"><div><b style="color:#ff6b81">QuantLens could not start</b><br><br><code style="color:#8791b3;word-break:break-word">'+String(m).replace(/</g,"&lt;")+'</code><br><br><a style="color:#5ad1ff" href="">Reload</a></div></div>'}}
+window.addEventListener("error",function(e){if(e.target&&e.target.tagName==="LINK")return;qlFail(e.message||("Failed to load "+(e.target&&(e.target.src||e.target.href))))},true);
+window.addEventListener("unhandledrejection",function(e){qlFail(e.reason)});
+</script><script type="module" src="/src/main.jsx"></script></body></html>

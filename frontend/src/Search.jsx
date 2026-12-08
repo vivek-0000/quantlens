@@ -30,11 +30,11 @@ export default function Search({ current, onPick }) {
         onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={key} />
       {open && (
         <ul id="sug" role="listbox" className="dd">
-          {!q && <li className="hd">Popular</li>}
+          {!q && <li className="hd">Stocks with AI forecasts</li>}
           {items.map((s, n) => (
             <li key={s.symbol} id={"sug" + n} role="option" aria-selected={n === i} className={n === i ? "on" : ""}
               onMouseDown={() => pick(s)} onMouseEnter={() => setI(n)}>
-              <b className="num">{s.symbol.replace(".NS", "")}</b><span>{s.name}</span>
+              <b className="num">{s.symbol.replace(".NS", "")}</b><span>{s.name}</span>{s.ai && <em className="ai">AI</em>}
             </li>
           ))}
           {q && items.length === 0 && <li className="hd">No NSE stock matches “{q}”</li>}

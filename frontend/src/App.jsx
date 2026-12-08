@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Search from "./Search.jsx";
 import { ComposedChart, Line, Area, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid } from "recharts";
 
-const api = (p) => fetch("/api" + p).then((r) => { if (!r.ok) throw new Error("API error " + r.status); return r.json(); });
+const api = (p) => fetch("/api" + p).then(async (r) => { if (!r.ok) { let m = "API error " + r.status; try { m = (await r.json()).detail || m; } catch (e) {} throw new Error(m); } return r.json(); });
 const inr = (v) => (v == null ? "–" : "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }));
 const COL = { tf: "#5ad1ff", pt: "#ffb454", en: "#e8ecf8" };
 const NAME = { tf: "TensorFlow", pt: "PyTorch", en: "Ensemble" };
@@ -24,14 +24,15 @@ export default function App() {
   const [h, setH] = useState(30);
   const [hist, setHist] = useState(null), [ind, setInd] = useState([]), [cmp, setCmp] = useState(null);
   const [err, setErr] = useState("");
+  const [none, setNone] = useState(false);
 
   useEffect(() => { api("/stocks").then(setStocks).catch((e) => setErr(e.message + ". Is the backend running on port 8000?")); }, []);
   useEffect(() => {
-    let live = true; setHist(null); setCmp(null); setErr("");
+    let live = true; setHist(null); setCmp(null); setErr(""); setNone(false);
     Promise.all([api(`/history/${encodeURIComponent(sym)}`), api(`/indicators/${encodeURIComponent(sym)}`)])
       .then(([a, b]) => live && (setHist(a), setInd(b))).catch((e) => live && setErr(e.message));
     let timer;
-    const go = () => api(`/compare/${encodeURIComponent(sym)}?horizon=60`).then((c) => { if (!live) return; if (c.status === "training") timer = setTimeout(go, 5000); else setCmp(c); }).catch((e) => live && setErr(e.message));
+    const go = () => api(`/compare/${encodeURIComponent(sym)}?horizon=60`).then((c) => { if (!live) return; if (c.status === "unavailable") setNone(true); else setCmp(c); }).catch((e) => live && setErr(e.message));
     go();
     return () => { live = false; clearTimeout(timer); };
   }, [sym]);
@@ -105,7 +106,8 @@ export default function App() {
       <aside className="col">
         <div className="panel">
           <h2><span>Forecast at {h} {h === 1 ? "day" : "days"}</span></h2>
-          {!cmp && !err && <div className="msg"><div className="spin" />Training both LSTMs for this stock (1–5 min the first time). This page updates by itself.</div>}
+          {!cmp && !err && !none && <div className="msg"><div className="spin" />Loading forecast…</div>}
+          {none && <div className="msg">No trained model for this stock yet. Charts and indicators still work. Stocks marked “AI” in search have forecasts.</div>}
           {cmp && <><div className="cards">
             {["tf", "pt"].map((k) => <div className="card" key={k}><span style={{ color: COL[k] }}>{NAME[k]}</span><b className="num">{inr(tgt(k))}</b><span className="num">{rel(tgt(k))}</span></div>)}
             <div className="card wide"><span>{NAME[model]} target, 1 ATR range</span><b className="num">{inr(pt?.price)}</b><span className="num">{inr(pt?.lo1)} to {inr(pt?.hi1)}</span></div></div>
@@ -115,8 +117,9 @@ export default function App() {
         {cmp && <div className="panel"><h2><span>Model comparison</span><span>Held-out 15%</span></h2>
           {["tf", "pt"].map((k) => <div key={k}>
             <div className="row"><span style={{ color: COL[k] }}>{NAME[k]} MAPE</span><span className="num">{cmp[k].metrics.mape.toFixed(2)}%</span></div>
-            <div className="row"><span style={{ color: COL[k] }}>{NAME[k]} R²</span><span className="num">{cmp[k].metrics.r2.toFixed(3)}</span></div></div>)}
-          <div className="note">Next-day close error on the final {cmp.tf.metrics.test_days} unseen trading days. Trained through {cmp.tf.metrics.trained_on}.</div></div>}
+            <div className="row"><span style={{ color: COL[k] }}>{NAME[k]} R²</span><span className="num">{cmp[k].metrics.r2.toFixed(3)}</span></div>
+            <div className="row"><span style={{ color: COL[k] }}>{NAME[k]} up/down hit rate</span><span className="num">{cmp[k].metrics.dir_acc != null ? cmp[k].metrics.dir_acc.toFixed(1) + "%" : "–"}</span></div></div>)}
+          <div className="note">Next-day close error on the final {cmp.tf.metrics.test_days} unseen trading days. Trained through {cmp.tf.metrics.trained_on}.{cmp.tf.metrics.base_mape != null && <> Naive “tomorrow = today” MAPE: {cmp.tf.metrics.base_mape.toFixed(2)}%.</>}</div></div>}
         <div className="panel"><h2><span>How it works</span></h2>
           <div className="note" style={{ marginTop: 0 }}>Two LSTMs read 60 days of returns, RSI, MACD, Bollinger %B, ATR and volume to predict the next-day return. Multi-day forecasts roll forward one step at a time, and the cone widens with ATR × √t. Educational tool, not investment advice.</div></div>
       </aside>
